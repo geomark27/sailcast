@@ -1,0 +1,28 @@
+providers:
+  aws:
+    enabled: true
+    options:
+      region: "us-east-1"
+  azure:
+    enabled: false
+    options:
+      subscription_id: ""
+      tenant_id: ""
+  gcp:
+    enabled: false
+    options:
+      project_id: ""
+      credentials_file: ""
+
+store:
+  driver: "memory"
+
+cache:
+  enabled: false
+  addr: "localhost:6379"
+  password: ""
+  db: 0
+  ttl: 5m
+
+exporters:
+  - "stdout"

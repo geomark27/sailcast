@@ -1,0 +1,6 @@
+Estructura del repo
+cmd/ → comandos CLI (collect, report, config)
+core/ → interfaces (provider.go, store.go, cache.go, exporter.go)
+providers/ → aws/ · azure/ · gcp/
+store/ · cache/ · exporter/ · config/
+main.go · go.mod · sailcloud.yaml
