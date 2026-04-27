@@ -82,7 +82,7 @@ func (p *Provider) FetchCosts(ctx context.Context, filter core.CostFilter) ([]co
 			metrics = append(metrics, core.Metric{
 				Provider:  providerName,
 				Service:   group.Keys[0],
-				Cost:      parseFloat(aws.ToString(amount.Amount)),
+				Cost:      providers.ParseFloat(aws.ToString(amount.Amount)),
 				Currency:  aws.ToString(amount.Unit),
 				Timestamp: ts,
 				Tags:      map[string]string{},
@@ -92,8 +92,3 @@ func (p *Provider) FetchCosts(ctx context.Context, filter core.CostFilter) ([]co
 	return metrics, nil
 }
 
-func parseFloat(s string) float64 {
-	var f float64
-	fmt.Sscanf(s, "%f", &f)
-	return f
-}

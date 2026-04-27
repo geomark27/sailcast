@@ -3,7 +3,6 @@ package aws
 import (
 	"context"
 	"fmt"
-	"sync"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
@@ -12,25 +11,35 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sts"
 
 	"github.com/geomark27/sailcast/internal/userconfig"
+	"github.com/geomark27/sailcast/providers"
 )
 
-type awsClient struct {
-	ce  *costexplorer.Client
-	sts *sts.Client
+// costAPI abstrae el cliente de AWS Cost Explorer.
+// *costexplorer.Client lo satisface implícitamente — DIP aplicado.
+// En tests se puede inyectar un mock sin tocar el Provider.
+type costAPI interface {
+	GetCostAndUsage(ctx context.Context, params *costexplorer.GetCostAndUsageInput, optFns ...func(*costexplorer.Options)) (*costexplorer.GetCostAndUsageOutput, error)
 }
 
-var (
-	instance *awsClient
-	once     sync.Once
-	initErr  error
-)
+// stsAPI abstrae el cliente de AWS STS (usado en Ping).
+type stsAPI interface {
+	GetCallerIdentity(ctx context.Context, params *sts.GetCallerIdentityInput, optFns ...func(*sts.Options)) (*sts.GetCallerIdentityOutput, error)
+}
 
-// getClient inicializa el singleton la primera vez que se llama.
+// awsClient depende de abstracciones (costAPI, stsAPI), no de tipos concretos del SDK.
+type awsClient struct {
+	ce  costAPI
+	sts stsAPI
+}
+
+var singleton providers.Singleton[*awsClient]
+
+// getClient devuelve la instancia única del cliente AWS.
 //
 // Prioridad de credenciales:
 //  1. ~/.config/sailcast/config.yaml  (sailcast init)
-//  2. Variables de entorno (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY)
-//  3. ~/.aws/credentials  (aws configure)
+//  2. Variables de entorno            (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY)
+//  3. ~/.aws/credentials              (aws configure)
 //  4. IAM Role / Instance Profile
 //
 // Prioridad de región:
@@ -38,10 +47,9 @@ var (
 //  2. ~/.config/sailcast/config.yaml → aws.region
 //  3. "us-east-1" (default)
 func getClient(ctx context.Context, region string) (*awsClient, error) {
-	once.Do(func() {
+	return singleton.Get(func() (*awsClient, error) {
 		ucfg, _ := userconfig.Load()
 
-		// Región: sailcast.yaml > userconfig > default
 		if region == "" && ucfg != nil && ucfg.AWS.Region != "" {
 			region = ucfg.AWS.Region
 		}
@@ -53,15 +61,13 @@ func getClient(ctx context.Context, region string) (*awsClient, error) {
 			awsconfig.WithRegion(region),
 		}
 
-		// Si hay credenciales en userconfig, usarlas directamente.
-		// De lo contrario el SDK busca en env vars y ~/.aws/credentials.
 		if ucfg != nil && ucfg.AWS.IsConfigured() {
 			opts = append(opts, awsconfig.WithCredentialsProvider(
 				aws.NewCredentialsCache(
 					credentials.NewStaticCredentialsProvider(
 						ucfg.AWS.AccessKeyID,
 						ucfg.AWS.SecretAccessKey,
-						"", // session token — no requerido con keys estáticas
+						"",
 					),
 				),
 			))
@@ -69,13 +75,14 @@ func getClient(ctx context.Context, region string) (*awsClient, error) {
 
 		cfg, err := awsconfig.LoadDefaultConfig(ctx, opts...)
 		if err != nil {
-			initErr = fmt.Errorf("aws: no se pudo cargar la configuración: %w", err)
-			return
+			return nil, fmt.Errorf("aws: no se pudo cargar la configuración: %w", err)
 		}
-		instance = &awsClient{
+
+		// *costexplorer.Client satisface costAPI implícitamente (duck typing).
+		// *sts.Client satisface stsAPI implícitamente.
+		return &awsClient{
 			ce:  costexplorer.NewFromConfig(cfg),
 			sts: sts.NewFromConfig(cfg),
-		}
+		}, nil
 	})
-	return instance, initErr
 }

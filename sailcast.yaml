@@ -8,11 +8,13 @@ providers:
     options:
       subscription_id: ""
       tenant_id: ""
+      client_id: ""
+      client_secret: ""
   gcp:
     enabled: false
     options:
       project_id: ""
-      credentials_file: ""
+      credentials_file: ""   # dejar vacío para usar GOOGLE_APPLICATION_CREDENTIALS
 
 store:
   driver: "memory"

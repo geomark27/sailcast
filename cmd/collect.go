@@ -16,8 +16,9 @@ import (
 	"github.com/geomark27/sailcast/store/memory"
 
 	// Activa el auto-registro de cada provider via su init().
-	// Agrega aquí los providers que quieras habilitar en el binario.
 	_ "github.com/geomark27/sailcast/providers/aws"
+	_ "github.com/geomark27/sailcast/providers/azure"
+	_ "github.com/geomark27/sailcast/providers/gcp"
 )
 
 var (
